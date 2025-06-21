@@ -1,0 +1,26 @@
+# {{name}}
+
+{{description}}
+
+<!--
+TODO:
+- Installation Instructios
+- Usage Description
+ -->
+
+## Contribution
+
+If you would like to contribute to this project, please open an issue or a pull request, note that
+any contributions will be licensed as below unless explititly stated otherwise.
+
+{% if slug_mit || slug_apache %}
+## License
+
+This project is licensed under the following licenses at your option:
+{% if slug_mit %}
+-  MIT License, see [LICENSE-MIT](LICENSE-MIT) for details.
+{% endif %}
+{% if slug_apache %}
+-  Apache License, see [LICENSE-APACHE](LICENSE-APACHE) for details.
+{% endif %}
+{% endif %}
