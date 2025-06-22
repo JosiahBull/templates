@@ -28,6 +28,31 @@ where
         return Ok(Some(value));
     }
 
+    // For some variables we support overrides from other sources.
+    if variable_name == "email" {
+        if let Some(email) = get_git_email()? {
+            validator(&email)?;
+            return Ok(Some(email));
+        }
+    }
+    if variable_name == "name" {
+        if let Some(name) = get_git_name()? {
+            validator(&name)?;
+            return Ok(Some(name));
+        }
+    }
+    if variable_name == "year" {
+        let year = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|_| anyhow::anyhow!("Failed to get current time"))?
+            .as_secs()
+            / 31_536_000
+            + 1970; // Roughly seconds in a year + 1970
+        let year = year.to_string();
+        validator(&year)?;
+        return Ok(Some(year));
+    }
+
     // Fallback to requesting the variable manually:
     print!("Please provide {variable_name}: ");
     std::io::stdout().flush()?;
@@ -66,6 +91,54 @@ fn git_root_with_fallback() -> PathBuf {
         }
         Err(_e) => default,
     }
+}
+
+/// Try to load in the email property from git config.
+fn get_git_email() -> anyhow::Result<Option<String>> {
+    let output = std::process::Command::new("git")
+        .arg("config")
+        .arg("--get")
+        .arg("user.email")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .context("Failed to run git config command")?;
+
+    if !output.stderr.is_empty() || !output.status.success() {
+        return Ok(None);
+    }
+
+    let email = String::from_utf8(output.stdout)
+        .context("Failed to parse git user email")?
+        .trim()
+        .to_string();
+
+    Ok(Some(email))
+}
+
+/// Try to load in the name property from git config.
+fn get_git_name() -> anyhow::Result<Option<String>> {
+    let output = std::process::Command::new("git")
+        .arg("config")
+        .arg("--get")
+        .arg("user.name")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .context("Failed to run git config command")?;
+
+    if !output.stderr.is_empty() || !output.status.success() {
+        return Ok(None);
+    }
+
+    let name = String::from_utf8(output.stdout)
+        .context("Failed to parse git user name")?
+        .trim()
+        .to_string();
+
+    Ok(Some(name))
 }
 
 // Command Functions
