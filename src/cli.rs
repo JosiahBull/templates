@@ -11,7 +11,6 @@ use crate::templates::TemplateFiles;
 #[derive(Debug, Parser)]
 #[command(version, about)]
 pub struct Args {
-    // #[command(flatten)]
     #[command(subcommand)]
     pub command: Action,
 }
@@ -60,3 +59,103 @@ pub struct SubCommandRun {
     #[arg(num_args = 0..)]
     pub args: Vec<String>,
 }
+
+// #[cfg(test)]
+// mod tests {
+//     use super::*;
+//     use clap::Parser;
+
+//     #[test]
+//     fn test_new_subcommand() {
+//         let args = Args::try_parse_from([
+//             "my-cli",
+//             "new",
+//             "my-project",
+//             "-o",
+//             "/tmp/my-project",
+//             "-c",
+//             "test-template",
+//         ])
+//         .unwrap();
+
+//         match args.command {
+//             Action::New(new_cmd) => {
+//                 assert_eq!(new_cmd.name, "my-project");
+//                 assert_eq!(new_cmd.output, PathBuf::from("/tmp/my-project"));
+//                 assert_eq!(new_cmd.components, vec!["test-template"]);
+//             }
+//             _ => panic!("Expected New subcommand"),
+//         }
+//     }
+
+//     #[test]
+//     fn test_new_subcommand_default_output() {
+//         let args =
+//             Args::try_parse_from(["my-cli", "new", "my-project", "-c", "test-template"]).unwrap();
+
+//         match args.command {
+//             Action::New(new_cmd) => {
+//                 assert_eq!(new_cmd.name, "my-project");
+//                 assert_eq!(new_cmd.output, std::env::current_dir().unwrap());
+//                 assert_eq!(new_cmd.components, vec!["test-template"]);
+//             }
+//             _ => panic!("Expected New subcommand"),
+//         }
+//     }
+
+//     #[test]
+//     fn test_new_subcommand_invalid_component() {
+//         let result =
+//             Args::try_parse_from(["my-cli", "new", "my-project", "-c", "invalid-component"]);
+//         assert!(result.is_err());
+//     }
+
+//     #[test]
+//     fn test_update_subcommand() {
+//         let args = Args::try_parse_from([
+//             "my-cli",
+//             "update",
+//             "-c",
+//             "component1",
+//             "component2",
+//             "--force",
+//             "--remove",
+//         ])
+//         .unwrap();
+
+//         match args.command {
+//             Action::Update(update_cmd) => {
+//                 assert!(update_cmd.force);
+//                 assert!(update_cmd.remove);
+//                 assert_eq!(update_cmd.components, vec!["component1", "component2"]);
+//             }
+//             _ => panic!("Expected Update subcommand"),
+//         }
+//     }
+
+//     #[test]
+//     fn test_run_subcommand() {
+//         let args = Args::try_parse_from(["my-cli", "run", "my-script", "arg1", "arg2"]).unwrap();
+
+//         match args.command {
+//             Action::Run(run_cmd) => {
+//                 assert_eq!(run_cmd.script, "my-script");
+//                 assert_eq!(run_cmd.args, vec!["arg1", "arg2"]);
+//             }
+//             _ => panic!("Expected Run subcommand"),
+//         }
+//     }
+
+//     #[test]
+//     fn test_run_subcommand_no_args() {
+//         let args = Args::try_parse_from(["my-cli", "run", "my-script"]).unwrap();
+
+//         match args.command {
+//             Action::Run(run_cmd) => {
+//                 assert_eq!(run_cmd.script, "my-script");
+//                 assert!(run_cmd.args.is_empty());
+//             }
+//             _ => panic!("Expected Run subcommand"),
+//         }
+//     }
+// }

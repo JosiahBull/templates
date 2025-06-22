@@ -29,7 +29,17 @@ fn test_create_project_with_just_mit_license() {
     let tmp_dir = TemporaryDirectory::new();
     let output = Command::new(bin.get_path())
         .current_dir(tmp_dir.as_path())
-        .args(["new", "MITOnlyProject", "--components", "mit"])
+        .env_clear()
+        .env("PROJECT__VARIABLE__YEAR", "2025")
+        .env("PROJECT__VARIABLE__NAME", "MITOnlyProject")
+        .args([
+            "new",
+            "MITOnlyProject",
+            "--components",
+            "mit",
+            "--output",
+            tmp_dir.as_path().to_str().unwrap(),
+        ])
         .output()
         .unwrap();
 

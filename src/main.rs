@@ -11,6 +11,8 @@ use anyhow::Context as _;
 use clap::{builder::ValueParser, Parser, ValueEnum};
 use include_directory::include_directory;
 use include_directory::Dir;
+use minilate::Context;
+use minilate::MinilateInterface;
 use templates::TemplateFiles;
 
 // Helper functions
@@ -68,53 +70,123 @@ fn git_root_with_fallback() -> PathBuf {
 
 // Command Functions
 
-// fn new(
-//     root_dir: PathBuf,
-//     template_slugs: Vec<String>,
-//     engine: &mut templates::TemplatingEngine,
-// ) -> anyhow::Result<()> {
-//     // Build up the full list of templates
-//     for slug in template_slugs {
-//         for file in TemplateFiles::files_for_slug(&slug) {
-//             let path = file
-//                 .path()
-//                 .to_path_buf()
-//                 .iter()
-//                 .skip(1)
-//                 .collect::<PathBuf>();
-//             let template = file.contents_utf8().expect("file contents not utf-8");
+fn new(target_dir: PathBuf, template_slugs: Vec<String>) -> anyhow::Result<()> {
+    // If target directory exists and is non-empty fast-fail.
+    if target_dir.exists() {
+        if !target_dir.is_dir() {
+            anyhow::bail!(
+                "Target directory `{}` already exists and is not a directory.",
+                target_dir.display()
+            );
+        }
 
-//             engine.add_template(path, template);
-//         }
-//     }
+        if target_dir
+            .read_dir()
+            .map(|x| x.count())
+            .context("Failed to read target directory")?
+            > 0
+        {
+            anyhow::bail!(
+                "Target directory `{}` already exists and is not empty.",
+                target_dir.display()
+            );
+        }
+    }
 
-//     // Iteratively apply context into the engine as required.
-//     let mut context = HashMap::new();
-//     loop {
-//         let missing_inputs = engine.get_missing_properties(&context);
-//         for input in missing_inputs {
-//             loop {
-//                 match request_context_variable(&input, |_| Ok(()))? {
-//                     Some(value) => {
-//                         context.insert(input, templates::ContextValue::Text(value));
-//                         break;
-//                     }
-//                     None => continue,
-//                 }
-//             }
-//         }
-//         break;
-//     }
+    let mut engine = minilate::MinilateEngine::new();
+    let mut other_files_to_render = Vec::new();
+    let mut to_render = Vec::new();
 
-//     // Render it all out, bbg.
-//     engine
-//         .render_all_to_path(root_dir, &context)
-//         .context("failed to render to output")?;
+    // Build up the full list of templates
+    for slug in template_slugs {
+        for file in TemplateFiles::files_for_slug(&slug) {
+            let path = file
+                .path()
+                .to_path_buf()
+                .iter()
+                .skip(1)
+                .collect::<PathBuf>();
+            if path
+                .extension()
+                .and_then(OsStr::to_str)
+                .map(|x| x == "tmpl")
+                .unwrap_or(false)
+            {
+                let template = file
+                    .contents_utf8()
+                    .expect("file contents not utf-8, checked statically.");
+                let file_name: String = path
+                    .file_name()
+                    .and_then(OsStr::to_str)
+                    .expect("file name to be valid utf-8, checked statically.")
+                    .to_owned();
+                to_render.push(file_name.clone());
+                engine
+                    .add_template(file_name, template)
+                    .expect("template is valid and non-duplicate - checked statically.")
+            } else {
+                other_files_to_render.push(file);
+            }
+        }
+    }
 
-//     Ok(())
-// }
+    // Gather all required context...
+    let mut context = Context::new();
+    for template_name in to_render.iter() {
+        loop {
+            let missing_entries = engine.context(template_name, &context);
+            if missing_entries.is_empty() {
+                break;
+            }
+            missing_entries.into_iter().for_each(|(key, _type)| {
+                let value = request_context_variable(&key, |_| Ok(()))
+                    .expect("Failed to request context variable");
+                if let Some(data) = value {
+                    context.insert(key, _type.with_data(data));
+                }
+            });
+        }
+    }
 
-fn update() {}
+    // Render everything to the target!
+    std::fs::create_dir_all(&target_dir).context("Failed to create target directory")?;
+
+    // Start with template files...
+    for template_name in to_render {
+        // Get the relative path of the input file.
+        // TODO(@JO): fix this.
+        let relative_path = PathBuf::from(&template_name);
+
+        // Render the template
+        let rendered_output = engine
+            .render(template_name, Some(&context))
+            .context("Failed to render template")?;
+
+        // Write the rendered output to the target directory
+        let target_path = target_dir.join(relative_path);
+        std::fs::create_dir_all(target_path.parent().unwrap())
+            .context("Failed to create target directory for template")?;
+        std::fs::write(&target_path, rendered_output)
+            .context("Failed to write rendered template to target directory")?;
+    }
+
+    // Everything else...
+    for file in other_files_to_render {
+        let relative_path = file
+            .path()
+            .to_path_buf()
+            .iter()
+            .skip(1)
+            .collect::<PathBuf>();
+        let target_path = target_dir.join(relative_path);
+        std::fs::create_dir_all(target_path.parent().unwrap())
+            .context("Failed to create target directory for non-template file")?;
+        std::fs::write(&target_path, file.contents())
+            .context("Failed to write non-template file to target directory")?;
+    }
+
+    Ok(())
+}
 
 fn run(root_dir: PathBuf, script: String, args: Vec<String>) -> anyhow::Result<()> {
     let excutable_path = root_dir.join("scripts").join(script);
@@ -149,7 +221,6 @@ fn run(root_dir: PathBuf, script: String, args: Vec<String>) -> anyhow::Result<(
 
 fn main() -> anyhow::Result<()> {
     let args = cli::Args::parse();
-    // let mut templating_engine = templates::TemplatingEngine::new();
 
     match args.command {
         cli::Action::New(cli::SubCommandNew {
@@ -157,10 +228,9 @@ fn main() -> anyhow::Result<()> {
             components,
             name,
         }) => {
-            // let cwd = git_root_with_fallback();
-            // new(output, components, &mut templating_engine)?;
+            new(output, components)?;
         }
-        cli::Action::Update(sub_command_update) => todo!(),
+        cli::Action::Update(sub_command_update) => unimplemented!(),
         cli::Action::Run(cli::SubCommandRun { script, args }) => {
             let cwd = git_root_with_fallback();
             run(cwd, script, args)?;

@@ -91,7 +91,7 @@ impl std::ops::Deref for TemporaryDirectory {
 
 impl Drop for TemporaryDirectory {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir); // Ignore removal error.
+        // let _ = std::fs::remove_dir_all(&self.dir); // Ignore removal error.
     }
 }
 
@@ -234,6 +234,11 @@ impl BuiltBinary {
             expected_bin_location.is_file(),
             "Expected Binary should be file."
         );
+
+        println!(
+            "Successfully built binary at: {}",
+            expected_bin_location.display()
+        );
     }
 }
 
@@ -245,18 +250,31 @@ fn assert_filesystem_equal<A: AsRef<Path>, B: AsRef<Path>>(expected: A, actual: 
         actual.as_ref().display()
     );
 
-    let expected_files: Vec<_> = std::fs::read_dir(expected)
+    let expected_base = expected.as_ref();
+    let actual_base = actual.as_ref();
+
+    let expected_files: Vec<_> = std::fs::read_dir(&expected)
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap();
-    let mut actual_files: HashMap<PathBuf, _> = std::fs::read_dir(actual)
+    let mut actual_files: HashMap<PathBuf, _> = std::fs::read_dir(&actual)
         .unwrap()
-        .map(|x| x.map(|x| (x.path(), x)))
+        .map(|x| {
+            x.map(|x| {
+                let relative_path = x.path().strip_prefix(actual_base).unwrap().to_path_buf();
+                (relative_path, x)
+            })
+        })
         .collect::<Result<_, _>>()
         .unwrap();
 
     for expected_file in expected_files {
-        match actual_files.remove(&expected_file.path()) {
+        let expected_relative_path = expected_file
+            .path()
+            .strip_prefix(expected_base)
+            .unwrap()
+            .to_path_buf();
+        match actual_files.remove(&expected_relative_path) {
             Some(actual_file) => {
                 // Ensure both are same type.
                 let expected_file_type = expected_file.file_type().unwrap();
@@ -270,7 +288,7 @@ fn assert_filesystem_equal<A: AsRef<Path>, B: AsRef<Path>>(expected: A, actual: 
                     assert_filesystem_equal(expected_file.path(), actual_file.path());
                 }
                 if actual_file_type.is_file() {
-                    assert_files_euqal(expected_file.path(), actual_file.path());
+                    assert_files_equal(expected_file.path(), actual_file.path());
                 }
             }
             None => panic!(
@@ -293,7 +311,13 @@ fn assert_filesystem_equal<A: AsRef<Path>, B: AsRef<Path>>(expected: A, actual: 
     }
 }
 
-fn assert_files_euqal<A: AsRef<Path>, B: AsRef<Path>>(expected: A, actual: B) {
+fn assert_files_equal<A: AsRef<Path>, B: AsRef<Path>>(expected: A, actual: B) {
+    println!(
+        "Comparing files.\nExpected: {}\nActual: {}",
+        expected.as_ref().display(),
+        actual.as_ref().display()
+    );
+
     let mut reader_a = std::fs::File::open(expected).unwrap();
     let mut reader_b = std::fs::File::open(actual).unwrap();
 
@@ -319,6 +343,9 @@ fn assert_files_euqal<A: AsRef<Path>, B: AsRef<Path>>(expected: A, actual: B) {
             buffer_b[..bytes_read_b],
             "expected buffers to always be equal."
         );
+        if bytes_read_a == 0 {
+            break;
+        }
     }
 }
 
@@ -326,6 +353,12 @@ fn zip_to_target_directory<Source: AsRef<Path>, Target: AsRef<Path>>(
     source: Source,
     target: Target,
 ) {
+    println!(
+        "Zipping directory: \nSource: {}\nTarget: {}",
+        source.as_ref().display(),
+        target.as_ref().display()
+    );
+
     assert!(
         !std::fs::exists(&target).unwrap(),
         "Target directory already exists: {}",
@@ -342,6 +375,11 @@ fn zip_to_target_directory<Source: AsRef<Path>, Target: AsRef<Path>>(
         "Path should end with .zip, got: {}",
         target.as_ref().extension().unwrap().display()
     );
+
+    // Change to the parent directory of source so we only zip the contents
+    let source_parent = source.as_ref().parent().unwrap();
+    let source_name = source.as_ref().file_name().unwrap();
+
     let output = std::process::Command::new("zip")
         .args([
             "-r",  // recurse into directories
@@ -351,10 +389,9 @@ fn zip_to_target_directory<Source: AsRef<Path>, Target: AsRef<Path>>(
             "-y",  // maintain symbolic links correctly.
         ])
         .arg(target.as_ref())
-        .arg(source.as_ref())
-        .spawn()
-        .unwrap()
-        .wait_with_output()
+        .arg(source_name)
+        .current_dir(source_parent)
+        .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -370,6 +407,12 @@ fn unzip_to_target_directory<Source: AsRef<Path>, Target: AsRef<Path>>(
     source: Source,
     target: Target,
 ) {
+    println!(
+        "Unzipping directory: \nSource: {}\nTarget: {}",
+        source.as_ref().display(),
+        target.as_ref().display()
+    );
+
     // Ensure source exists and is .zip file.
     assert!(
         std::fs::exists(&source).unwrap(),
@@ -403,14 +446,13 @@ fn unzip_to_target_directory<Source: AsRef<Path>, Target: AsRef<Path>>(
             "-qq", // quiet
             "-n",  // never overwrite - validated by check.
             "-K",  // set all permissions the same.
+            "-j",  // junk paths - extract files to target directory without subdirectories
                    // "-C", // Restore UID/GID info.
         ])
         .arg(source.as_ref())
         .arg("-d") // Set the target directory.
         .arg(target.as_ref())
-        .spawn()
-        .unwrap()
-        .wait_with_output()
+        .output()
         .unwrap();
 
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -443,6 +485,6 @@ pub fn snapshot<T: AsRef<Path>>(name: &'static str, actual: T) {
     } else {
         let temporary_dir = TemporaryDirectory::new();
         unzip_to_target_directory(path_to_snapshot, temporary_dir.as_path());
-        assert_filesystem_equal(temporary_dir.as_path(), actual);
+        assert_filesystem_equal(temporary_dir.as_path(), actual.as_ref());
     }
 }
