@@ -1,20 +1,22 @@
 # Project
 
-A small templating & scripting manager to make creating & maintaining packages easier.
+A small templating & scripting manager to make creating & maintaining my projects easier.
 
 Features:
-<!-- TODO @(JO): add exact binary measurement sizes here. -->
-- Tiny binary size - fully offline capable (no reading from git, etc).
-- Minamalist templating system, designed to be ultrafast and durable.
-- Composable and overwritable templates with automatic upgrades.
+- Tiny binary size.
+- Fully offline.
+- Composable and overwritable templates with automatic upgrades as my standards progress.
+- Easy integration with CI and renovate.
 
 ## Usage
 ```sh
 project --help
 
 # Starting a new project
-project new --components rust mit docker workspace --name NewProject
-
+project new --components rust mit docker workspace NewProject
+                                                   ^^^^^^^^^^
+                                                   Name of the project used as positional argument.
+## TODO
 # Updating a project with new components.
 # Grab the latest version of files
 project update
@@ -25,26 +27,32 @@ project update --remove --components gpl
 
 # Scripts in a project.
 project run list # show available scripts, equivalent to project run --help or project run help
-project run lint 
+project run lint
 project run build
 ```
 
 ## Adding a New Template
 
-1. Create a new directory in `/templates` name
+This project makes use of the [minilate](https://github.com/JosiahBull/minilate)
+templating engine and supports the same syntax in it's templating files.
 
-### Variables & Templating
+1. Create a new directory in `/templates`, the name of the directory will be used for the slug
+in the CLI tool.
+2. Insert any set of files you want in the directory - when the application is invoked the structure
+of the new directory will be unioned with other slugs to create the final directory structure.
+3. The exception to this role is a `.template-config.toml` file in the root of the slug directory
+which is used for configuration.
 
-The builtin templating system supports the following syntax:
+## Testing
 
-
-
-Builtin:
-- All slugs are available, via `slug_<name>`, e.g. if you want to enable a feature in your template
-whenever it's being used as part of a Rust application, use `slug_rust`.
-- `year` - defaults to current year.
-- `git_username` - defaults to the username currently configured on the git client, if available.
-- `git_email` - defaults to the email currently configured on the git client, if available.
-
+Learn about my testing philosophy for this crate in [./tests/README.md](./tests/README.md).
 
 ## Contribution
+
+All contributions are welcome and well be licensed under the MIT license unless
+otherwise specified.
+
+## Licensing
+
+This project is licensed under the MIT license, please see [License](./LICENSE)
+for more information.

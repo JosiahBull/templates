@@ -188,6 +188,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a"
 
 [[package]]
+name = "minilate"
+version = "0.1.1"
+
+[[package]]
 name = "new_mime_guess"
 version = "4.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -301,6 +305,8 @@ dependencies = [
  "clap_derive",
  "include_directory",
  "insta",
+ "libc",
+ "minilate",
  "strum",
 ]
 

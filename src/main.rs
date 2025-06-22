@@ -152,7 +152,11 @@ fn main() -> anyhow::Result<()> {
     // let mut templating_engine = templates::TemplatingEngine::new();
 
     match args.command {
-        cli::Action::New(cli::SubCommandNew { output, components }) => {
+        cli::Action::New(cli::SubCommandNew {
+            output,
+            components,
+            name,
+        }) => {
             // let cwd = git_root_with_fallback();
             // new(output, components, &mut templating_engine)?;
         }

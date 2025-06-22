@@ -25,14 +25,16 @@ pub enum Action {
 
 #[derive(Debug, Parser)]
 pub struct SubCommandNew {
+    /// The name of the project.
+    pub name: String,
+
     /// The target directory for the new project
     #[arg(long, short, default_value = std::env::current_dir().unwrap().to_string_lossy().to_string())]
     pub output: PathBuf,
 
-    /// Select which templates you'd like to combine to an output.
+    /// Select which templates you'd like to combine for the output directory.
     #[arg(short, long, num_args = 1.., value_parser = PossibleValuesParser::new(TemplateFiles::get_all_slugs()))]
     pub components: Vec<String>,
-
     // /// Named Flags are pairs of indicators for the components.
     // extra_flags: Vec<String>,
 }

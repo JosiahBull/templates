@@ -1,0 +1,13 @@
+---
+source: src/templates.rs
+expression: slugs
+snapshot_kind: text
+---
+[
+    "apache",
+    "common",
+    "docker",
+    "go",
+    "mit",
+    "rust",
+]
