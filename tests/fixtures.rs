@@ -95,10 +95,6 @@ impl Drop for TemporaryDirectory {
     }
 }
 
-fn get_temporary_directory() -> TemporaryDirectory {
-    TemporaryDirectory::new()
-}
-
 /// A testing utility for validating a CLI utility by compiling it an executing
 /// with various sets of arguments.
 pub struct BuiltBinary;
