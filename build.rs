@@ -33,12 +33,13 @@ fn main() {
         .expect("Failed to write consts file");
 
     // Get all template slugs and write them to a file to be built-in to the binary.
-    let slugs = std::fs::read_dir(&template_dir)
+    let mut slugs = std::fs::read_dir(&template_dir)
         .expect("Failed to read template directory")
         .filter_map(Result::ok)
         .filter(|entry| entry.path().is_dir())
         .map(|entry| entry.file_name().into_string().unwrap())
         .collect::<Vec<_>>();
+    slugs.sort_unstable();
     consts_file
         .write_all(format!("pub const TEMPLATE_SLUGS: &[&str] = &{:?};\n", slugs).as_bytes())
         .expect("Failed to write template slugs to consts file");
