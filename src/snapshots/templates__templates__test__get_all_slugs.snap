@@ -4,10 +4,9 @@ expression: slugs
 snapshot_kind: text
 ---
 [
-    "docker",
-    "go",
-    "rust",
-    "common",
     "apache",
+    "common",
+    "docker",
     "mit",
+    "rust",
 ]

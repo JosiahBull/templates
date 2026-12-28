@@ -36,10 +36,8 @@ fn test_create_project_with_just_mit_license_env_vars() {
         .env_clear()
         .env("PROJECT__VARIABLE__YEAR", "2025")
         .env("PROJECT__VARIABLE__NAME", "MITOnlyProject")
-        // TODO (@JO): this env parsing is wrong...
         .args([
             "new",
-            "MITOnlyProject",
             "--components",
             "mit",
             "--output",
@@ -69,12 +67,12 @@ fn test_create_project_with_just_mit_license_git_config() {
     let output = Command::new(bin.get_path())
         .current_dir(tmp_dir.as_path())
         .env_clear()
-        // TODO (@JO): We should create/teardown the gitconfig as a fixture.
-        .env("HOME", "/Users/josiahbull")
-        // TODO (@JO): these args are wrong...
+        .env("PROJECT__VARIABLE__YEAR", "2025")
+        .env("GIT_CONFIG_COUNT", "1")
+        .env("GIT_CONFIG_KEY_0", "user.name")
+        .env("GIT_CONFIG_VALUE_0", "Josiah Bull")
         .args([
             "new",
-            "MITOnlyProject",
             "--components",
             "mit",
             "--output",
@@ -105,13 +103,14 @@ fn test_create_project_with_just_mit_license_ask_response() {
     let mut proc = Command::new(bin.get_path())
         .current_dir(tmp_dir.as_path())
         .env_clear()
+        .env("PROJECT__VARIABLE__YEAR", "2025")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
-        // TODO (@JO): these args are wrong...
         .args([
             "new",
-            "MITOnlyProject",
             "--components",
             "mit",
             "--output",
